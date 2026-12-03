@@ -1,3 +1,24 @@
+## 0.6.0
+
+launch_at_startup is now built on [nativeapi](https://pub.dev/packages/nativeapi): the
+per-platform Dart/MethodChannel/PowerShell implementations and `win32_registry`
+dependency are gone, and one C++ core drives macOS, Windows and Linux.
+
+* **Breaking:** `package:launch_at_startup/launch_at_startup.dart` exports the native
+  `LaunchAtLogin` API from `nativeapi`.
+* The 0.5.x API moved to `package:launch_at_startup/legacy.dart`: `launchAtStartup` and
+  `LaunchAtStartup` backed by `LaunchAtLogin`. Existing apps change one import. It is a
+  bridge: everything in it is `@Deprecated` and will be removed in a later release.
+* **Breaking:** requires Flutter 3.50 / Dart 3.14, `nativeapi` 0.6.3, and macOS 10.15
+  (macOS 13.0+ at runtime for `SMAppService`).
+* **macOS:** No manual Xcode, `sindresorhus/LaunchAtLogin` SwiftPM, Run Script Phase, or
+  `MethodChannel` setup is needed anymore.
+* **Windows:** MSIX apps are detected automatically via `GetCurrentPackageFullName` and
+  registered via COM (`IShellLinkW`) instead of PowerShell; `setup(packageName:)` is
+  deprecated and ignored.
+* **Linux:** Writes `$XDG_CONFIG_HOME/autostart/<id>.desktop` atomically with XDG
+  `Exec=` argument quoting.
+
 ## 0.5.1
 
 - MSIX support args #37

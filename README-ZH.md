@@ -1,18 +1,19 @@
-> **🚀 快速发布您的应用**: 试试 [Fastforge](https://fastforge.dev) - 构建、打包和分发您的 Flutter 应用最简单的方式。
+> **launch_at_startup 现已基于 [nativeapi](https://github.com/libnativeapi/nativeapi) 构建**，
+> 由一套共享的 C++ 核心库（[libnativeapi/nativeapi](https://github.com/libnativeapi/nativeapi)）同时驱动 macOS、Windows 和 Linux。
+> 从 0.5.x 升级？请参阅 [从 0.5.x 升级](#从-05x-升级)。
+
+> **问题反馈：** 请在 [nativeapi issues](https://github.com/libnativeapi/nativeapi/issues) 提交 bug 报告或功能建议，并附上包名、版本、操作系统及最小复现步骤。
 
 # launch_at_startup
 
-[![pub version][pub-image]][pub-url] [![][discord-image]][discord-url] ![][visits-count-image]
+[![pub version][pub-image]][pub-url] [![][discord-image]][discord-url]
 
 [pub-image]: https://img.shields.io/pub/v/launch_at_startup.svg
 [pub-url]: https://pub.dev/packages/launch_at_startup
 [discord-image]: https://img.shields.io/discord/884679008049037342.svg
 [discord-url]: https://discord.gg/zPa6EZ2jqb
-[visits-count-image]: https://img.shields.io/badge/dynamic/json?label=Visits%20Count&query=value&url=https://api.countapi.xyz/hit/leanflutter.launch_at_startup/visits
 
-这个插件允许 Flutter 桌面应用在启动/登录时自动启动。
-
----
+这个包允许 Flutter 桌面应用在 macOS、Windows 和 Linux 上注册或取消用户登录时自动启动。
 
 [English](./README.md) | 简体中文
 
@@ -21,37 +22,38 @@
 <!-- START doctoc generated TOC please keep comment here to allow auto update -->
 <!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
 
-- [平台支持](#%E5%B9%B3%E5%8F%B0%E6%94%AF%E6%8C%81)
-- [快速开始](#%E5%BF%AB%E9%80%9F%E5%BC%80%E5%A7%8B)
-  - [安装](#%E5%AE%89%E8%A3%85)
-  - [用法](#%E7%94%A8%E6%B3%95)
-- [macOS 支持](#macos-%E6%94%AF%E6%8C%81)
-  - [设置](#%E8%AE%BE%E7%BD%AE)
-  - [要求](#%E8%A6%81%E6%B1%82)
-  - [安装](#%E5%AE%89%E8%A3%85-1)
-  - [用法](#%E7%94%A8%E6%B3%95-1)
-- [谁在用使用它？](#%E8%B0%81%E5%9C%A8%E7%94%A8%E4%BD%BF%E7%94%A8%E5%AE%83)
-- [许可证](#%E8%AE%B8%E5%8F%AF%E8%AF%81)
+- [平台支持](#平台支持)
+- [快速开始](#快速开始)
+  - [安装](#安装)
+    - [环境要求](#环境要求)
+  - [用法](#用法)
+    - [从 0.5.x 升级](#从-05x-升级)
+    - [迁移到原生 API](#迁移到原生-api)
+- [平台说明](#平台说明)
+- [谁在使用它？](#谁在使用它)
+- [API](#api)
+  - [原生 API](#原生-api)
+- [许可证](#许可证)
 
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
 
 ## 平台支持
 
-| Linux | macOS\* | Windows |
-| :---: | :-----: | :-----: |
-|  ✔️   |   ✔️    |   ✔️    |
+| Linux | macOS | Windows |
+| :---: | :---: | :-----: |
+|  ✔️   |  ✔️   |   ✔️    |
 
-> \*所需的 MACOS 支持安装说明
+macOS 不再需要手动配置 Xcode、Swift Package Manager 或 `MethodChannel`。
 
 ## 快速开始
 
 ### 安装
 
-将此添加到你的软件包的 pubspec.yaml 文件：
+将此添加到你的项目的 `pubspec.yaml` 文件中：
 
 ```yaml
 dependencies:
-  launch_at_startup: ^0.5.1
+  launch_at_startup: ^0.6.0
 ```
 
 或
@@ -64,118 +66,116 @@ dependencies:
       ref: main
 ```
 
+#### 环境要求
+
+- Flutter 3.50 / Dart 3.14 或更高版本。
+- macOS 10.15 或更高版本用于构建；运行时需要 macOS 13.0（Ventura）或更高版本以使用 `SMAppService`（在更早的 macOS 上 `LaunchAtLogin.isSupported()` 返回 `false`）。
+- Linux 构建环境需要安装 GTK 3、X11 和 Xi 开发库：
+
+```sh
+sudo apt-get install libgtk-3-dev libx11-dev libxi-dev
+```
+
 ### 用法
+
+```dart
+import 'package:launch_at_startup/launch_at_startup.dart';
+
+if (LaunchAtLogin.isSupported()) {
+  final launchAtLogin = LaunchAtLogin.create()!;
+  try {
+    launchAtLogin.enable();
+    print('enabled: ${launchAtLogin.isEnabled}');
+
+    launchAtLogin.disable();
+  } finally {
+    launchAtLogin.dispose();
+  }
+}
+```
+
+也可以自定义标识符、显示名称、可执行文件路径和启动参数（在支持的平台上）：
+
+```dart
+final launchAtLogin = LaunchAtLogin.createWithIdAndDisplayName(
+  'com.example.myapp',
+  'MyApp',
+)!;
+try {
+  launchAtLogin.setProgram('/path/to/myapp', ['--minimized']);
+  launchAtLogin.enable();
+} finally {
+  launchAtLogin.dispose();
+}
+```
+
+> 本包的 [示例应用](./example) 展示了 0.5.x 兼容 API 的用法。
+
+#### 从 0.5.x 升级
+
+为 `launch_at_startup` 0.5.x 编写的代码只需将导入路径从
+`package:launch_at_startup/launch_at_startup.dart` 改为
+`package:launch_at_startup/legacy.dart` 即可继续工作。它在 `nativeapi` 的 `LaunchAtLogin` 之上提供了旧版 `launchAtStartup` 与 `LaunchAtStartup` API。
+
+刻意要求更改导入路径是因为 `legacy.dart` 只是过渡桥接，而非本包的未来形态。其中的类均已标记 `@Deprecated`，**将在后续版本中移除**，请尽快迁移至上方的原生 API。
 
 ```dart
 import 'dart:io';
 
-import 'package:launch_at_startup/launch_at_startup.dart';
+import 'package:launch_at_startup/legacy.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  PackageInfo packageInfo = await PackageInfo.fromPlatform();
-
+  final packageInfo = await PackageInfo.fromPlatform();
   launchAtStartup.setup(
     appName: packageInfo.appName,
     appPath: Platform.resolvedExecutable,
-    // 设置 packageName 参数以支持 MSIX。
-    packageName: 'dev.leanflutter.examples.launchatstartupexample',
   );
 
   await launchAtStartup.enable();
+  final isEnabled = await launchAtStartup.isEnabled();
   await launchAtStartup.disable();
-  bool isEnabled = await launchAtStartup.isEnabled();
-
-  runApp(const MyApp());
 }
-
-// ...
-
 ```
 
-> 请看这个插件的示例应用，以了解完整的例子。
+与 0.5.x 的差异：
 
-## macOS 支持
+- 构建需要 Flutter 3.50 / Dart 3.14 及 macOS 10.15（0.5.x 为 Flutter 3.3）。已移除 `win32_registry` 依赖。
+- **macOS**：不再需要 `sindresorhus/LaunchAtLogin` SwiftPM 依赖、Run Script Phase 或 `MainFlutterWindow.swift` 中的 `FlutterMethodChannel` 代码——请从 macOS Runner 中移除这些旧配置。现直接通过 Apple 的 `SMAppService`（macOS 13.0+）注册。
+- **Windows（MSIX）**：`nativeapi` 会通过 `GetCurrentPackageFullName` 自动识别 MSIX 打包应用，并使用 COM（`IShellLinkW`）在启动目录创建 `.lnk` 快捷方式，不再调用 PowerShell。`setup()` 的 `packageName` 参数已弃用并会被忽略。
+- **Windows（非打包应用）**：继续使用 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 与 `Explorer\StartupApproved\Run`，并正确处理命令行参数引号转义。
+- **Linux**：以原子写入方式管理 `$XDG_CONFIG_HOME/autostart/<id>.desktop`（回退至 `$HOME/.config/autostart`），并按 XDG 规范对 `Exec=` 参数进行转义。
 
-### 设置
+#### 迁移到原生 API
 
-将平台通道代码添加到您的 `macos/Runner/MainFlutterWindow.swift` 文件。
+| 0.5.x (`legacy.dart`) | 原生 API (`launch_at_startup.dart`) |
+| --- | --- |
+| `launchAtStartup.setup(appName: name, appPath: path, args: args)` | `LaunchAtLogin.create()`（自动使用当前应用/可执行文件）或 `LaunchAtLogin.createWithIdAndDisplayName(id, displayName)` + `setProgram(path, args)` |
+| `await launchAtStartup.enable()` | `launchAtLogin.enable()` — 同步返回 `bool` |
+| `await launchAtStartup.disable()` | `launchAtLogin.disable()` — 同步返回 `bool` |
+| `await launchAtStartup.isEnabled()` | `launchAtLogin.isEnabled` — 同步返回 `bool` |
+| — | `LaunchAtLogin.isSupported()`、`id`、`displayName`、`setDisplayName()`、`executablePath`、`arguments`、`dispose()` |
 
-```swift
-import Cocoa
-import FlutterMacOS
-// Add the LaunchAtLogin module
-import LaunchAtLogin
-//
+原生 `LaunchAtLogin` 持有底层原生句柄：使用完毕后请调用 `dispose()`，或等待垃圾回收释放。
 
-class MainFlutterWindow: NSWindow {
-  override func awakeFromNib() {
-    let flutterViewController = FlutterViewController.init()
-    let windowFrame = self.frame
-    self.contentViewController = flutterViewController
-    self.setFrame(windowFrame, display: true)
+## 平台说明
 
-    // Add FlutterMethodChannel platform code
-    FlutterMethodChannel(
-      name: "launch_at_startup", binaryMessenger: flutterViewController.engine.binaryMessenger
-    )
-    .setMethodCallHandler { (_ call: FlutterMethodCall, result: @escaping FlutterResult) in
-      switch call.method {
-      case "launchAtStartupIsEnabled":
-        result(LaunchAtLogin.isEnabled)
-      case "launchAtStartupSetEnabled":
-        if let arguments = call.arguments as? [String: Any] {
-          LaunchAtLogin.isEnabled = arguments["setEnabledValue"] as! Bool
-        }
-        result(nil)
-      default:
-        result(FlutterMethodNotImplemented)
-      }
-    }
-    //
+- **macOS**：使用 `SMAppService`（macOS 13.0+）。`SMAppService` 用于注册主应用包（或以辅助程序 bundle ID 构造时注册内置登录项 helper），不支持任意外部可执行文件路径，也不传递命令行参数。
+- **Windows**：非打包应用使用 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 与 `Explorer\StartupApproved\Run`；MSIX 打包应用在用户启动文件夹中创建 `.lnk` 快捷方式。
+- **Linux**：在 `$XDG_CONFIG_HOME/autostart/`（或 `$HOME/.config/autostart/`）下写入 XDG 自启动 `.desktop` 文件。
 
-    RegisterGeneratedPlugins(registry: flutterViewController)
-
-    super.awakeFromNib()
-  }
-}
-
-```
-
-然后在 Xcode 中打开`macos/`文件夹，然后执行以下操作：
-
-> 引用的说明 ["LaunchAtLogin" 软件包存储库](https://github.com/sindresorhus/LaunchAtLogin). 阅读以获取更多详细信息和常见问题解答。
-
-### 要求
-
-macOS 10.13+
-
-### 安装
-
-添加 `https://github.com/sindresorhus/LaunchAtLogin` 在里面 [“Swift Package Manager” XCode 中的选项卡](https://developer.apple.com/documentation/xcode/adding_package_dependencies_to_your_app).
-
-### 用法
-
-**如果您的应用程序将 MACOS 13 或更高版本定为目标，则跳过此步骤。**
-
-添加一个新[“Run Script Phase”](http://stackoverflow.com/a/39633955/64949) **以下** （不进入）“Copy Bundle Resources” 在 “Build Phases” 与以下内容：
-
-```sh
-"${BUILT_PRODUCTS_DIR}/LaunchAtLogin_LaunchAtLogin.bundle/Contents/Resources/copy-helper-swiftpm.sh"
-```
-
-并取消选中“Based on dependency analysis”.
-
-构建阶段无法运行"User Script Sandboxing"启用。使用 XCode 15 或默认情况下启用 XCode 15，请禁用"User Script Sandboxing"在构建设置中。
-
-_(它需要一些额外的作品才能让我们的脚本符合构建相位沙箱。)_
-_(我会命名运行脚本`Copy “Launch at Login Helper”`)_
-
-## 谁在用使用它？
+## 谁在使用它？
 
 - [Biyi (比译)](https://biyidev.com/) - 一个便捷的翻译和词典应用程序。
+
+## API
+
+### 原生 API
+
+`launch_at_startup` 直接重导出 `nativeapi` 中的 `LaunchAtLogin`。
+仅在仍使用 0.5.x API 的代码中导入 `package:launch_at_startup/legacy.dart`。
 
 ## 许可证
 
